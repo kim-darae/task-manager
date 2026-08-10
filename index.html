@@ -324,6 +324,23 @@ const daysBetween = (from, to) => Math.round((new Date(from+"T00:00:00") - new D
 /* ---------- GitHub 저장소 연동 ---------- */
 let GH = null;
 try { GH = JSON.parse(localStorage.getItem("ghCfg") || "null"); } catch (e) {}
+// 주소에 ?token=... 이 있으면 저장하고 주소에서 제거 (원터치 링크/북마크로 자동 설정)
+{
+  const q = new URLSearchParams(location.search);
+  const tk = q.get("token");
+  if (tk) {
+    GH = {
+      owner:  q.get("owner")  || (GH && GH.owner)  || "kim-darae",
+      repo:   q.get("repo")   || (GH && GH.repo)   || "task-manager-data",
+      branch: q.get("branch") || (GH && GH.branch) || "main",
+      path:   q.get("path")   || (GH && GH.path)   || "data.json",
+      token:  tk.trim()
+    };
+    localStorage.setItem("ghCfg", JSON.stringify(GH));
+    ["token","owner","repo","branch","path"].forEach(k => q.delete(k));
+    history.replaceState(null, "", location.pathname + (q.toString() ? "?"+q : "") + location.hash);
+  }
+}
 
 function ghReady() { return !!(GH && GH.owner && GH.repo && GH.token); }
 function ghApi() { return `https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${GH.path.split("/").map(encodeURIComponent).join("/")}`; }
