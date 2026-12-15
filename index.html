@@ -237,6 +237,9 @@ a.jk:hover{text-decoration:underline}
 .gear{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--fg3)}
 .gear:hover{background:#E5E8EB}
 .sbgrid .hint{font-size:12px;color:var(--fg4);margin:-2px 0 6px}
+.ghost.mini{display:inline-flex;align-items:center;gap:5px}
+.ghost.mini.busy{background:var(--blue-bg);color:var(--blue-d);pointer-events:none}
+.ghost.mini.busy svg{animation:spin 1s linear infinite}
 .rt .last{font-size:12px;color:var(--fg4);margin-left:auto;white-space:nowrap}
 </style>
 </head>
@@ -284,8 +287,8 @@ a.jk:hover{text-decoration:underline}
         <div id="cal"></div>
       </section>
       <section class="card" id="load">
-        <h2>확인 중 <span class="cnt" id="c-load"></span></h2>
-        <p class="desc">:loading: 반응을 단 메시지. 반응을 떼면 빠집니다.</p>
+        <h2>확인 중 <span class="cnt" id="c-load"></span><button class="ghost mini" id="load-rf" title="확인 중 칸만 다시 읽습니다"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>새로고침</span></button></h2>
+        <p class="desc">:loading: 반응을 단 메시지. 반응을 떼면 빠집니다. <span id="load-at"></span></p>
         <div class="list" id="load-l"></div>
         <div class="pager" id="load-pg"></div>
       </section>
@@ -393,7 +396,7 @@ async function loadAll(){
 }
 function syncText(){if(!B)return;const g=new Date(B.generatedAt);const k=new Date(g.getTime()+(g.getTimezoneOffset()+540)*60000);
   const same=B.date===todayStr();$("sync").textContent=`마지막 수집 ${same?"":`${k.getMonth()+1}/${k.getDate()} `}${pad(k.getHours())}:${pad(k.getMinutes())}`}
-function renderAll(){syncText();renderKpi();renderAlert();renderWeekly();renderCal();renderLoad();renderMen();renderJira();renderApi();renderStatus();renderSrc()}
+function renderAll(){syncText();renderKpi();renderAlert();renderWeekly();renderCal();renderLoad();loadAtText();renderMen();renderJira();renderApi();renderStatus();renderSrc()}
 
 /* ---------- 부드러운 앵커 이동 ---------- */
 const easeOut=t=>1-Math.pow(1-t,4);
@@ -479,6 +482,18 @@ $("men-tg").onclick=()=>{showDone=!showDone;PG.men=0;renderMen(true)};
 function renderLoad(anim){const L=B.loading||[],per=5,total=Math.max(1,Math.ceil(L.length/per));PG.load=Math.max(0,Math.min(PG.load,total-1));$("c-load").textContent=L.length;
   $("load-l").innerHTML=L.length?L.slice(PG.load*per,PG.load*per+per).map(l=>`<div class="li row ${anim?'fade-in':''}">${avatar(l.who,l.chName==="DM")}<div class="grow"><div><span class="who">${esc(l.who)}</span> <span class="meta">${l.chName==="DM"?"DM":"#"+esc(l.chName)} | ${l.days?`${l.days+1}일째`:"오늘"}</span></div><div class="sum">${esc(l.summary)}</div></div><a class="badge b-blue" href="${esc(l.link)}" target="_blank" rel="noopener">슬랙 ↗</a></div>`).join(""):`<p class="empty">:loading: 반응을 단 메시지가 없습니다.</p>`;
   const P=$("load-pg");P.innerHTML=pagerHTML("load",PG.load,total);P.style.display=total>1?"":"none";bindPager(P,"load",renderLoad);requestAnimationFrame(()=>renderMen())}
+function loadAtText(){const t=B&&B.loadingAt;if(!t){$("load-at").textContent="";return}const g=new Date(t),k=new Date(g.getTime()+(g.getTimezoneOffset()+540)*60000);
+  $("load-at").textContent=`${pad(k.getHours())}:${pad(k.getMinutes())} 기준`}
+/* 확인 중만 새로고침: checks.json에 only=loading 요청 → 맥 감시 잡이 :loading: 검색 하나만 돌려 이 칸만 갱신 (보통 1~2분) */
+$("load-rf").onclick=async()=>{
+  if(waitReq||!ghReady())return;const b=$("load-rf"),l=b.querySelector("span"),req=new Date().toISOString();
+  const done=msg=>{clearInterval(waitTimer);waitReq=null;b.classList.remove("busy");l.textContent="새로고침";if(msg)$("load-at").textContent=msg};
+  b.classList.add("busy");l.textContent="갱신 중";
+  try{await writeChecks(c=>{c.refresh={requestedAt:req,only:"loading"}},"확인 중 새로고침 요청")}catch(e){done("요청 실패: 네트워크를 확인해 주세요");return}
+  waitReq=req;const t0=Date.now();
+  waitTimer=setInterval(async()=>{
+    try{const r=await ghGet("board.json");if(r.data&&r.data.refreshFor===req){B=r.data;done();renderLoad(true);renderKpi();loadAtText();return}}catch(e){}
+    if(Date.now()-t0>6*60000)done("아직 처리되지 않았어요. 맥이 꺼져 있으면 켜진 뒤 처리됩니다")},10000)};
 let rz2;addEventListener("resize",()=>{clearTimeout(rz2);rz2=setTimeout(()=>{if(B){renderMen();drawChart()}},150)});
 
 /* ---------- Jira ---------- */
