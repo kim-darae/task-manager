@@ -420,11 +420,11 @@ $("refresh").onclick=async()=>{
   if(waitReq||!ghReady())return;const req=new Date().toISOString();
   setBusy(true,"요청을 보내는 중");
   try{await writeChecks(c=>{c.refresh={requestedAt:req}},"신규 수집 요청")}catch(e){setBusy(false,"요청 실패: 네트워크를 확인해 주세요");return}
-  waitReq=req;setBusy(true,"맥에서 슬랙, 메일, Jira를 다시 읽는 중 (보통 3~5분)");const t0=Date.now();
+  waitReq=req;setBusy(true,"맥에서 슬랙, 메일, Jira를 다시 읽는 중 (보통 3~4분)");const t0=Date.now();
   waitTimer=setInterval(async()=>{
     try{const b=await ghGet("board.json");if(b.data&&(b.data.refreshFor===req||b.data.generatedAt>req)){clearInterval(waitTimer);waitReq=null;B=b.data;setBusy(false);renderAll();return}}catch(e){}
     if(Date.now()-t0>12*60000){clearInterval(waitTimer);waitReq=null;setBusy(false,"아직 처리되지 않았어요. 맥이 꺼져 있으면 켜진 뒤 처리됩니다")}
-  },15000)};
+  },5000)};
 
 /* ---------- 요약 카드, 에러 알림 ---------- */
 function menState(){const all=(B.mentions||[]).map(m=>({...m,checked:!!CHECKS.mentions[m.id]}));
@@ -484,7 +484,7 @@ function renderLoad(anim){const L=B.loading||[],per=5,total=Math.max(1,Math.ceil
   const P=$("load-pg");P.innerHTML=pagerHTML("load",PG.load,total);P.style.display=total>1?"":"none";bindPager(P,"load",renderLoad);requestAnimationFrame(()=>renderMen())}
 function loadAtText(){const t=B&&B.loadingAt;if(!t){$("load-at").textContent="";return}const g=new Date(t),k=new Date(g.getTime()+(g.getTimezoneOffset()+540)*60000);
   $("load-at").textContent=`${pad(k.getHours())}:${pad(k.getMinutes())} 기준`}
-/* 확인 중만 새로고침: checks.json에 only=loading 요청 → 맥 감시 잡이 :loading: 검색 하나만 돌려 이 칸만 갱신 (보통 1~2분) */
+/* 확인 중만 새로고침: checks.json에 only=loading 요청 → 맥 감시 잡이 :loading: 검색 하나만 돌려 이 칸만 갱신 (보통 1분) */
 $("load-rf").onclick=async()=>{
   if(waitReq||!ghReady())return;const b=$("load-rf"),l=b.querySelector("span"),req=new Date().toISOString();
   const done=msg=>{clearInterval(waitTimer);waitReq=null;b.classList.remove("busy");l.textContent="새로고침";if(msg)$("load-at").textContent=msg};
@@ -493,7 +493,7 @@ $("load-rf").onclick=async()=>{
   waitReq=req;const t0=Date.now();
   waitTimer=setInterval(async()=>{
     try{const r=await ghGet("board.json");if(r.data&&r.data.refreshFor===req){B=r.data;done();renderLoad(true);renderKpi();loadAtText();return}}catch(e){}
-    if(Date.now()-t0>6*60000)done("아직 처리되지 않았어요. 맥이 꺼져 있으면 켜진 뒤 처리됩니다")},10000)};
+    if(Date.now()-t0>6*60000)done("아직 처리되지 않았어요. 맥이 꺼져 있으면 켜진 뒤 처리됩니다")},4000)};
 let rz2;addEventListener("resize",()=>{clearTimeout(rz2);rz2=setTimeout(()=>{if(B){renderMen();drawChart()}},150)});
 
 /* ---------- Jira ---------- */
