@@ -241,6 +241,20 @@ a.jk:hover{text-decoration:underline}
 .ghost.mini.busy{background:var(--blue-bg);color:var(--blue-d);pointer-events:none}
 .ghost.mini.busy svg{animation:spin 1s linear infinite}
 .rt .last{font-size:12px;color:var(--fg4);margin-left:auto;white-space:nowrap}
+/* 정기미팅(오늘 일정과 같은 폭, 왼쪽) + 처리해야 할 일 (2026-12-15) */
+.grid.mid{grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);align-items:stretch;margin-bottom:16px}
+.mid #weekly .bn-h{margin-bottom:10px}
+@media (min-width:901px){
+  .mid .bn{display:flex;flex-direction:column;gap:8px}
+  .mid .mt{flex-direction:row;align-items:center;gap:10px}
+  .mid .mt .tt{flex:1;min-width:0}
+  .mid .mt .meta{white-space:nowrap}
+  .mid .mt .badge{align-self:center}
+}
+@media (max-width:900px){.grid.mid{grid-template-columns:minmax(0,1fr)}}
+#todo{display:flex;flex-direction:column}
+#todo .list{flex:1}
+.tag.memo{background:#F2F4F6;color:var(--fg3)}
 </style>
 </head>
 <body>
@@ -267,10 +281,19 @@ a.jk:hover{text-decoration:underline}
     <button class="kpi" id="k-rt-card" data-to="status"><span>오늘 실행 루틴</span><b id="k-rt">-</b><em class="r" id="k-rt2"></em></button>
   </div>
 
-  <section class="card banner" id="weekly">
-    <div class="bn-h"><h2>오늘 정기미팅 <span class="cnt" id="w-cnt"></span></h2><span class="desc">매일 아침 그날 기준으로 바뀌고, 다음 날 정기미팅은 전날 17시에 #ai-mem-assi로 알려 드립니다.</span></div>
-    <div class="bn" id="weekly-l"></div>
-  </section>
+  <div class="grid mid">
+    <section class="card" id="weekly">
+      <h2>오늘 정기미팅 <span class="cnt" id="w-cnt"></span></h2>
+      <p class="desc">다음 날 정기미팅은 전날 17시에 #ai-mem-assi로 알려 드립니다.</p>
+      <div class="bn" id="weekly-l"></div>
+    </section>
+    <section class="card" id="todo">
+      <h2>처리해야 할 일 <span class="cnt" id="c-todo"></span><button class="ghost" id="todo-tg"></button></h2>
+      <p class="desc">슬랙 스레드에서 @파비 할일추가 [메모]로 넣은 일. 체크하면 완료로 빠집니다.</p>
+      <div class="list" id="todo-l"></div>
+      <div class="pager" id="todo-pg"></div>
+    </section>
+  </div>
 
   <div class="grid top">
     <section class="card" id="men">
@@ -381,14 +404,14 @@ $("gear").onclick=showSetup;$("s_cancel").onclick=()=>$("setup").classList.remov
 $("s_save").onclick=()=>{const t=$("s_token").value.trim();if(!t)return;GH={owner:"kim-darae",repo:"task-manager-data",branch:"main",path:"data.json",...(GH||{}),token:t};localStorage.setItem("ghCfg",JSON.stringify(GH));$("setup").classList.remove("show");loadAll()};
 
 /* ---------- 상태 ---------- */
-let B=null,CAL=null,SBOLD=null,CHECKS={mentions:{},refresh:{}},checksSha=null;
-const PG={men:0,load:0,jira:0};let showDone=false;const JF={proj:"",who:""};
+let B=null,CAL=null,SBOLD=null,CHECKS={mentions:{},refresh:{},todos:{}},checksSha=null,TODOS=[];
+const PG={men:0,load:0,jira:0,todo:0};let showDone=false,showTodoDone=false;const JF={proj:"",who:""};
 
 async function loadAll(){
   if(!ghReady()){showSetup();$("sync").textContent="연결 설정이 필요합니다";return}
   try{
-    const [b,c,d]=await Promise.all([ghGet("board.json"),ghGet("checks.json"),ghGet("data.json")]);
-    B=b.data;CHECKS=c.data||{mentions:{},refresh:{}};CHECKS.mentions=CHECKS.mentions||{};CHECKS.refresh=CHECKS.refresh||{};checksSha=c.sha;
+    const [b,c,d,t]=await Promise.all([ghGet("board.json"),ghGet("checks.json"),ghGet("data.json"),ghGet("todos.json").catch(()=>({data:null}))]);
+    B=b.data;TODOS=(t.data&&t.data.items)||[];CHECKS=c.data||{mentions:{},refresh:{}};CHECKS.mentions=CHECKS.mentions||{};CHECKS.refresh=CHECKS.refresh||{};CHECKS.todos=CHECKS.todos||{};checksSha=c.sha;
     CAL=d.data&&d.data.config&&d.data.config.calendar;SBOLD=d.data&&d.data.config&&d.data.config.statusBoard;
     if(!B){$("sync").textContent="아직 수집된 데이터가 없습니다";return}
     renderAll();
@@ -396,7 +419,7 @@ async function loadAll(){
 }
 function syncText(){if(!B)return;const g=new Date(B.generatedAt);const k=new Date(g.getTime()+(g.getTimezoneOffset()+540)*60000);
   const same=B.date===todayStr();$("sync").textContent=`마지막 수집 ${same?"":`${k.getMonth()+1}/${k.getDate()} `}${pad(k.getHours())}:${pad(k.getMinutes())}`}
-function renderAll(){syncText();renderKpi();renderAlert();renderWeekly();renderCal();renderLoad();loadAtText();renderMen();renderJira();renderApi();renderStatus();renderSrc()}
+function renderAll(){syncText();renderKpi();renderAlert();renderWeekly();renderTodo();renderCal();renderLoad();loadAtText();renderMen();renderJira();renderApi();renderStatus();renderSrc()}
 
 /* ---------- 부드러운 앵커 이동 ---------- */
 const easeOut=t=>1-Math.pow(1-t,4);
@@ -410,7 +433,7 @@ document.querySelectorAll("[data-to]").forEach(b=>b.addEventListener("click",()=
 let waitReq=null,waitTimer=null;
 async function writeChecks(mut,msg){
   for(let k=0;k<3;k++){
-    if(k){const c=await ghGet("checks.json");CHECKS=c.data||{mentions:{},refresh:{}};CHECKS.mentions=CHECKS.mentions||{};CHECKS.refresh=CHECKS.refresh||{};checksSha=c.sha}
+    if(k){const c=await ghGet("checks.json");CHECKS=c.data||{mentions:{},refresh:{}};CHECKS.mentions=CHECKS.mentions||{};CHECKS.refresh=CHECKS.refresh||{};CHECKS.todos=CHECKS.todos||{};checksSha=c.sha}
     mut(CHECKS);
     const cut=Date.now()-14*864e5;for(const [k2,v] of Object.entries(CHECKS.mentions))if(Date.parse(v)<cut)delete CHECKS.mentions[k2];
     const r=await ghPut("checks.json",CHECKS,checksSha,msg);if(!r.conflict){checksSha=r.sha;return true}
@@ -477,6 +500,22 @@ function renderMen(anim){if(!B)return;
     try{const ok=await writeChecks(c=>{if(on)c.mentions[id]=c.mentions[id]||new Date().toISOString();else delete c.mentions[id]},on?"멘션 확인":"멘션 확인 취소");if(!ok)throw 0}
     catch(e){$("sync").textContent="체크 저장 실패: 다시 눌러 주세요"}renderMen()})}
 $("men-tg").onclick=()=>{showDone=!showDone;PG.men=0;renderMen(true)};
+
+/* ---------- 처리해야 할 일 (파비 '할일추가' → todos.json, 완료는 checks.json todos) ---------- */
+const daysSince=iso=>{const a=new Date(iso.slice(0,10)+"T00:00:00"),b=TODAY();return Math.max(0,Math.round((b-a)/864e5))};
+function todoRow(x,anim){const done=!!CHECKS.todos[x.id],d=daysSince(x.addedAt||todayStr());
+  return `<div class="li row ${done?'done':''} ${anim?'fade-in':''}"><button class="check" data-id="${esc(x.id)}" aria-label="${done?"완료 취소":"완료"}">${done?CK:''}</button>${avatar(x.who,x.chName==="DM")}<div class="grow"><div><span class="who">${esc(x.who)}</span> <span class="meta">${x.chName==="DM"?"DM":"#"+esc(x.chName)} | ${d?`${d+1}일째`:"오늘"} 추가</span>${x.memo?'<span class="tag memo">메모</span>':''}${done?'<span class="tag chk">완료</span>':''}</div><div class="sum">${esc(x.text)}</div></div><a class="badge b-blue" href="${esc(x.link)}" target="_blank" rel="noopener">슬랙 ↗</a></div>`}
+function renderTodo(anim){
+  const open=TODOS.filter(x=>!CHECKS.todos[x.id]),done=TODOS.filter(x=>CHECKS.todos[x.id]).sort((a,b)=>CHECKS.todos[b.id].localeCompare(CHECKS.todos[a.id]));
+  const rows=showTodoDone?done:open,per=5,total=Math.max(1,Math.ceil(rows.length/per));PG.todo=Math.max(0,Math.min(PG.todo,total-1));
+  $("c-todo").textContent=open.length;$("todo-tg").textContent=showTodoDone?"남은 일 보기":`완료 ${done.length}`;
+  const L=$("todo-l");L.innerHTML=rows.length?rows.slice(PG.todo*per,PG.todo*per+per).map(x=>todoRow(x,anim)).join(""):`<p class="empty">${showTodoDone?"완료한 일이 없습니다.":"남은 일이 없습니다. 스레드에서 @파비 할일추가 로 넣어 보세요."}</p>`;
+  const P=$("todo-pg");P.innerHTML=pagerHTML("todo",PG.todo,total);P.style.display=total>1?"":"none";bindPager(P,"todo",renderTodo);
+  L.querySelectorAll(".check").forEach(b=>b.onclick=async()=>{const id=b.dataset.id,on=!CHECKS.todos[id];
+    if(on)CHECKS.todos[id]=new Date().toISOString();else delete CHECKS.todos[id];renderTodo();
+    try{const ok=await writeChecks(c=>{if(on)c.todos[id]=c.todos[id]||new Date().toISOString();else delete c.todos[id]},on?"할 일 완료":"할 일 완료 취소");if(!ok)throw 0}
+    catch(e){$("sync").textContent="체크 저장 실패: 다시 눌러 주세요"}renderTodo()})}
+$("todo-tg").onclick=()=>{showTodoDone=!showTodoDone;PG.todo=0;renderTodo(true)};
 
 /* ---------- 확인 중 ---------- */
 function renderLoad(anim){const L=B.loading||[],per=5,total=Math.max(1,Math.ceil(L.length/per));PG.load=Math.max(0,Math.min(PG.load,total-1));$("c-load").textContent=L.length;
