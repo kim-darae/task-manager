@@ -604,6 +604,10 @@ function renderSrc(){const s=B.sources||{},bad=Object.entries(s).filter(([k,v])=
 
 loadAll();
 setInterval(()=>{if(!document.hidden&&!waitReq)loadAll()},5*60000);
+/* 파비가 할 일을 넣으면 1분 안에 보이도록 todos.json만 따로 다시 읽는다 */
+setInterval(async()=>{if(document.hidden||!ghReady()||!B)return;try{const t=await ghGet("todos.json");const n=(t.data&&t.data.items)||[];
+  if(JSON.stringify(n)!==JSON.stringify(TODOS)){TODOS=n;renderTodo(true)}}catch(e){}},60000);
+document.addEventListener("visibilitychange",async()=>{if(document.hidden||!ghReady()||!B)return;try{const t=await ghGet("todos.json");TODOS=(t.data&&t.data.items)||[];renderTodo()}catch(e){}});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!waitReq&&B&&Date.now()-Date.parse(B.generatedAt)>10*60000)loadAll()});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
