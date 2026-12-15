@@ -254,6 +254,10 @@ a.jk:hover{text-decoration:underline}
 @media (max-width:900px){.grid.mid{grid-template-columns:minmax(0,1fr)}}
 #todo{display:flex;flex-direction:column}
 #todo .list{flex:1}
+/* 타이틀 말풍선 심볼 (12/15, B안 무지갯빛, 원본 ~/Documents/20_산출물/task-manager-icon/task-manager-icon-b-iridescent.svg) */
+.tm-title{display:flex;align-items:center;gap:7px}
+.tm-logo{width:34px;height:34px;flex:none}
+@media (max-width:520px){.tm-logo{width:28px;height:28px}.tm-title{gap:6px}}
 .trow{align-items:center}
 .trow .check{margin-top:0}
 .trow .tcat{flex:none;min-width:40px;text-align:center}
@@ -265,7 +269,7 @@ a.jk:hover{text-decoration:underline}
 <body>
 <div class="wrap">
   <header>
-    <div><h1>Task manager</h1><span class="sub" id="today"></span></div>
+    <div><h1 class="tm-title"><svg class="tm-logo" viewBox="0 0 128 128" aria-hidden="true"><defs><linearGradient id="tm-logo-g" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#FFB3D1"/><stop offset=".5" stop-color="#B69CFF"/><stop offset="1" stop-color="#6FA8FF"/></linearGradient></defs><path d="M64 18C92 18 112 36 112 59C112 82 92 98 64 98C58 98 52.5 97 47.5 95.3L31 104C28 105.6 25 103 26.6 100L32.5 88.5C22.5 80.5 16 70.5 16 59C16 36 36 18 64 18Z" fill="url(#tm-logo-g)"/><rect x="49" y="47" width="9" height="17" rx="4.5" fill="#FFFFFF"/><rect x="70" y="47" width="9" height="17" rx="4.5" fill="#FFFFFF"/></svg>Task manager</h1><span class="sub" id="today"></span></div>
     <div class="hact">
       <span class="sync" id="sync">불러오는 중</span>
       <button class="refresh" id="refresh"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>신규 수집</span></button>
@@ -303,7 +307,7 @@ a.jk:hover{text-decoration:underline}
   <div class="grid top">
     <section class="card" id="men">
       <h2>나를 찾는 이슈 <span class="cnt" id="c-men"></span><button class="ghost" id="men-tg"></button></h2>
-      <p class="desc">오늘 나를 멘션한 메시지. 체크하거나 스레드에 답글을 달면 빠집니다.</p>
+      <p class="desc">오늘 나를 멘션한 메시지와 지난 멘션 중 남겨 둔 건(이월). 체크하거나 스레드에 답글을 달면 빠집니다.</p>
       <div class="men-area"><div class="list" id="men-l"></div></div>
       <div class="pager" id="men-pg"></div>
     </section>
@@ -409,14 +413,14 @@ $("gear").onclick=showSetup;$("s_cancel").onclick=()=>$("setup").classList.remov
 $("s_save").onclick=()=>{const t=$("s_token").value.trim();if(!t)return;GH={owner:"kim-darae",repo:"task-manager-data",branch:"main",path:"data.json",...(GH||{}),token:t};localStorage.setItem("ghCfg",JSON.stringify(GH));$("setup").classList.remove("show");loadAll()};
 
 /* ---------- 상태 ---------- */
-let B=null,CAL=null,SBOLD=null,CHECKS={mentions:{},refresh:{},todos:{}},checksSha=null,TODOS=[];
+let B=null,CAL=null,SBOLD=null,CHECKS={mentions:{},refresh:{},todos:{}},checksSha=null,TODOS=[],CARRY=[];
 const PG={men:0,load:0,jira:0,todo:0};let showDone=false,showTodoDone=false;const JF={proj:"",who:""};
 
 async function loadAll(){
   if(!ghReady()){showSetup();$("sync").textContent="연결 설정이 필요합니다";return}
   try{
-    const [b,c,d,t]=await Promise.all([ghGet("board.json"),ghGet("checks.json"),ghGet("data.json"),ghGet("todos.json").catch(()=>({data:null}))]);
-    B=b.data;TODOS=(t.data&&t.data.items)||[];CHECKS=c.data||{mentions:{},refresh:{}};CHECKS.mentions=CHECKS.mentions||{};CHECKS.refresh=CHECKS.refresh||{};CHECKS.todos=CHECKS.todos||{};checksSha=c.sha;
+    const [b,c,d,t,cy]=await Promise.all([ghGet("board.json"),ghGet("checks.json"),ghGet("data.json"),ghGet("todos.json").catch(()=>({data:null})),ghGet("carry.json").catch(()=>({data:null}))]);
+    B=b.data;TODOS=(t.data&&t.data.items)||[];CARRY=(cy.data&&cy.data.items)||[];CHECKS=c.data||{mentions:{},refresh:{}};CHECKS.mentions=CHECKS.mentions||{};CHECKS.refresh=CHECKS.refresh||{};CHECKS.todos=CHECKS.todos||{};checksSha=c.sha;
     CAL=d.data&&d.data.config&&d.data.config.calendar;SBOLD=d.data&&d.data.config&&d.data.config.statusBoard;
     if(!B){$("sync").textContent="아직 수집된 데이터가 없습니다";return}
     renderAll();
@@ -440,7 +444,7 @@ async function writeChecks(mut,msg){
   for(let k=0;k<3;k++){
     if(k){const c=await ghGet("checks.json");CHECKS=c.data||{mentions:{},refresh:{}};CHECKS.mentions=CHECKS.mentions||{};CHECKS.refresh=CHECKS.refresh||{};CHECKS.todos=CHECKS.todos||{};checksSha=c.sha}
     mut(CHECKS);
-    const cut=Date.now()-14*864e5;for(const [k2,v] of Object.entries(CHECKS.mentions))if(Date.parse(v)<cut)delete CHECKS.mentions[k2];
+    const cut=Date.now()-14*864e5,keep=new Set(CARRY.map(x=>x.id));for(const [k2,v] of Object.entries(CHECKS.mentions))if(Date.parse(v)<cut&&!keep.has(k2))delete CHECKS.mentions[k2];
     const r=await ghPut("checks.json",CHECKS,checksSha,msg);if(!r.conflict){checksSha=r.sha;return true}
   }return false}
 function setBusy(on,text){const b=$("refresh"),l=b.querySelector("span");b.classList.toggle("busy",on);l.textContent=on?"수집 중":"신규 수집";if(text)$("sync").textContent=text}
@@ -455,7 +459,9 @@ $("refresh").onclick=async()=>{
   },5000)};
 
 /* ---------- 요약 카드, 에러 알림 ---------- */
-function menState(){const all=(B.mentions||[]).map(m=>({...m,checked:!!CHECKS.mentions[m.id]}));
+/* 이월(carry.json): 지난 멘션 중 다래님이 '남겨둠'한 건. 오늘 멘션 뒤에 붙이고, 체크하면 빠진다 */
+function menState(){const today=B.mentions||[],ids=new Set(today.map(m=>m.id));
+  const all=[...today,...CARRY.filter(x=>!ids.has(x.id))].map(m=>({...m,checked:!!CHECKS.mentions[m.id]}));
   return{open:all.filter(m=>!m.checked&&!m.replied),done:all.filter(m=>m.checked||m.replied)}}
 function renderKpi(){
   const ms=menState();$("k-men").textContent=ms.open.length;$("k-men2").textContent=`확인함 ${ms.done.length}`;
@@ -487,7 +493,7 @@ const avatar=(who,dm)=>`<div class="av ${dm?"dm":""}">${esc((who||"?")[0])}</div
 
 /* ---------- 나를 찾는 이슈 ---------- */
 function menRow(m){const done=m.checked||m.replied;
-  return `<div class="li row ${done?'done':''}"><button class="check" data-id="${esc(m.id)}" aria-label="${m.checked?"확인 취소":"확인"}">${m.checked?CK:''}</button>${avatar(m.who,m.chName==="DM")}<div class="grow"><div><span class="who">${esc(m.who)}</span> <span class="meta">${m.chName==="DM"?"DM":"#"+esc(m.chName)} | ${esc(m.time)}</span>${m.replied?'<span class="tag rep">답글함</span>':m.checked?'<span class="tag chk">확인함</span>':''}</div><div class="sum">${esc(m.summary)}</div></div><a class="badge b-blue" href="${esc(m.link)}" target="_blank" rel="noopener">슬랙 ↗</a></div>`}
+  return `<div class="li row ${done?'done':''}"><button class="check" data-id="${esc(m.id)}" aria-label="${m.checked?"확인 취소":"확인"}">${m.checked?CK:''}</button>${avatar(m.who,m.chName==="DM")}<div class="grow"><div><span class="who">${esc(m.who)}</span> <span class="meta">${m.chName==="DM"?"DM":"#"+esc(m.chName)} | ${esc(m.time)}</span>${m.carried?'<span class="tag memo">이월</span>':''}${m.replied?'<span class="tag rep">답글함</span>':m.checked?'<span class="tag chk">확인함</span>':''}</div><div class="sum">${esc(m.summary)}</div></div><a class="badge b-blue" href="${esc(m.link)}" target="_blank" rel="noopener">슬랙 ↗</a></div>`}
 function renderMen(anim){if(!B)return;
   const ms=menState(),rows=showDone?ms.done:ms.open;
   $("c-men").textContent=ms.open.length;$("k-men").textContent=ms.open.length;$("k-men2").textContent=`확인함 ${ms.done.length}`;
