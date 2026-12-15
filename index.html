@@ -509,7 +509,7 @@ $("men-tg").onclick=()=>{showDone=!showDone;PG.men=0;renderMen(true)};
 /* ---------- 처리해야 할 일 (파비 '할일추가' → todos.json, 완료는 checks.json todos) ---------- */
 const daysSince=iso=>{const a=new Date(iso.slice(0,10)+"T00:00:00"),b=TODAY();return Math.max(0,Math.round((b-a)/864e5))};
 function todoRow(x,anim){const done=!!CHECKS.todos[x.id],a=(x.addedAt||todayStr()),d=daysSince(a);
-  return `<div class="li row trow ${done?'done':''} ${anim?'fade-in':''}"><button class="check" data-id="${esc(x.id)}" aria-label="${done?"완료 취소":"완료"}">${done?CK:''}</button><span class="badge tcat">${esc(x.cat||"작업")}</span><span class="tdate" title="${d?`${d+1}일째`:"오늘 추가"}">${+a.slice(5,7)}/${+a.slice(8,10)}</span><div class="grow tsum">${esc(x.text)}</div><a class="badge b-blue" href="${esc(x.link)}" target="_blank" rel="noopener">슬랙 ↗</a></div>`}
+  return `<div class="li row trow ${done?'done':''} ${anim?'fade-in':''}"><button class="check" data-id="${esc(x.id)}" aria-label="${done?"완료 취소":"완료"}">${done?CK:''}</button><span class="badge tcat">${esc(x.cat||"기타")}</span><span class="tdate" title="${d?`${d+1}일째`:"오늘 추가"}">${+a.slice(5,7)}/${+a.slice(8,10)}</span><div class="grow tsum">${esc(x.text)}</div><a class="badge b-blue" href="${esc(x.link)}" target="_blank" rel="noopener">슬랙 ↗</a></div>`}
 function renderTodo(anim){
   const open=TODOS.filter(x=>!CHECKS.todos[x.id]),done=TODOS.filter(x=>CHECKS.todos[x.id]).sort((a,b)=>CHECKS.todos[b.id].localeCompare(CHECKS.todos[a.id]));
   const rows=showTodoDone?done:open,per=5,total=Math.max(1,Math.ceil(rows.length/per));PG.todo=Math.max(0,Math.min(PG.todo,total-1));
