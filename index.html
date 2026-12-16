@@ -258,6 +258,7 @@ a.jk:hover{text-decoration:underline}
 .tm-title{display:flex;align-items:center;gap:7px}
 .tm-logo{width:34px;height:34px;flex:none}
 @media (max-width:520px){.tm-logo{width:28px;height:28px}.tm-title{gap:6px}}
+.tag.carry{background:var(--red-bg);color:var(--red-d)}
 .trow{align-items:center}
 .trow .check{margin-top:0}
 .trow .tcat{flex:none;min-width:40px;text-align:center}
@@ -493,7 +494,7 @@ const avatar=(who,dm)=>`<div class="av ${dm?"dm":""}">${esc((who||"?")[0])}</div
 
 /* ---------- 나를 찾는 이슈 ---------- */
 function menRow(m){const done=m.checked||m.replied;
-  return `<div class="li row ${done?'done':''}"><button class="check" data-id="${esc(m.id)}" aria-label="${m.checked?"확인 취소":"확인"}">${m.checked?CK:''}</button>${avatar(m.who,m.chName==="DM")}<div class="grow"><div><span class="who">${esc(m.who)}</span> <span class="meta">${m.chName==="DM"?"DM":"#"+esc(m.chName)} | ${esc(m.time)}</span>${m.carried?'<span class="tag memo">이월</span>':''}${m.replied?'<span class="tag rep">답글함</span>':m.checked?'<span class="tag chk">확인함</span>':''}</div><div class="sum">${esc(m.summary)}</div></div><a class="badge b-blue" href="${esc(m.link)}" target="_blank" rel="noopener">슬랙 ↗</a></div>`}
+  return `<div class="li row ${done?'done':''}"><button class="check" data-id="${esc(m.id)}" aria-label="${m.checked?"확인 취소":"확인"}">${m.checked?CK:''}</button>${avatar(m.who,m.chName==="DM")}<div class="grow"><div><span class="who">${esc(m.who)}</span> <span class="meta">${m.chName==="DM"?"DM":"#"+esc(m.chName)} | ${esc(m.time)}</span>${m.carried?'<span class="tag carry">이월</span>':''}${m.replied?'<span class="tag rep">답글함</span>':m.checked?'<span class="tag chk">확인함</span>':''}</div><div class="sum">${esc(m.summary)}</div></div><a class="badge b-blue" href="${esc(m.link)}" target="_blank" rel="noopener">슬랙 ↗</a></div>`}
 function renderMen(anim){if(!B)return;
   const ms=menState(),rows=showDone?ms.done:ms.open;
   $("c-men").textContent=ms.open.length;$("k-men").textContent=ms.open.length;$("k-men2").textContent=`확인함 ${ms.done.length}`;
